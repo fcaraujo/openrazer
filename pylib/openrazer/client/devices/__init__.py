@@ -518,6 +518,19 @@ class RazerDevice(object):
             return int(self._dbus_interfaces['power'].getLowBatteryThreshold())
 
     @property
+    def max_dpi(self) -> int:
+        """
+        Gets max DPI
+
+        :return: Max DPI, if device does not have DPI it will return None
+        :rtype: int or None
+        """
+        if self.has('dpi'):
+            return int(self._dbus_interfaces['dpi'].maxDPI())
+        else:
+            return None
+
+    @property
     def poll_rate(self) -> int:
         """
         Get poll rate from device

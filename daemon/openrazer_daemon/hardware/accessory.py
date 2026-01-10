@@ -109,9 +109,15 @@ class RazerMouseDockPro(_RazerDeviceBrightnessSuspend):
                'set_none_effect', 'set_breath_random_effect', 'set_breath_single_effect', 'set_breath_dual_effect',
                'set_custom_effect', 'set_key_row',
                'set_brightness', 'get_brightness',
-               'get_battery', 'is_charging']
+               'get_battery', 'is_charging',
+               # DPI and polling rate control for docked mouse
+               'get_dpi_xy', 'set_dpi_xy',
+               'set_poll_rate']
 
     DEVICE_IMAGE = "https://dl.razerzone.com/src2/6229/6229-1-en-v2.png"
+
+    DPI_MAX = 30000
+    POLL_RATES = [125, 500, 1000, 2000, 4000, 8000]
 
 
 class RazerNommoChroma(_RazerDeviceBrightnessSuspend):

@@ -1356,6 +1356,26 @@ static ssize_t razer_attr_read_mouse_dpi(struct device *dev, struct device_attri
 }
 
 /**
+ * Write device file "poll_rate"
+ *
+ * Sets the polling rate of a mouse docked on the Mouse Dock Pro
+ * Supported rates: 125, 500, 1000, 2000, 4000, 8000 Hz
+ */
+static ssize_t razer_attr_write_poll_rate(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
+{
+    struct razer_accessory_device *device = dev_get_drvdata(dev);
+    unsigned short polling_rate = (unsigned short)simple_strtoul(buf, NULL, 10);
+    struct razer_report request = {0};
+    struct razer_report response = {0};
+
+    request = razer_chroma_misc_set_polling_rate2(polling_rate, 0x01);
+    request.transaction_id.id = 0x1f;
+
+    razer_send_payload(device, &request, &response);
+
+    return count;
+}
+/**
  * Read device file "device_mode"
  *
  * Returns a string
@@ -2286,6 +2306,7 @@ static DEVICE_ATTR(is_mug_present,                          0440, razer_attr_rea
 static DEVICE_ATTR(charge_level,                            0440, razer_attr_read_charge_level,                   NULL);
 static DEVICE_ATTR(charge_status,                           0440, razer_attr_read_charge_status,                  NULL);
 static DEVICE_ATTR(mouse_dpi,                               0660, razer_attr_read_mouse_dpi,                      razer_attr_write_mouse_dpi);
+static DEVICE_ATTR(poll_rate,                               0220, NULL,                                           razer_attr_write_poll_rate);
 
 static void razer_accessory_init(struct razer_accessory_device *dev, struct usb_interface *intf, struct hid_device *hdev)
 {
@@ -2577,6 +2598,7 @@ static int razer_accessory_probe(struct hid_device *hdev, const struct hid_devic
             CREATE_DEVICE_FILE(&hdev->dev, &dev_attr_charge_level);                      // Battery level of docked mouse
             CREATE_DEVICE_FILE(&hdev->dev, &dev_attr_charge_status);                     // Charging status of docked mouse
             CREATE_DEVICE_FILE(&hdev->dev, &dev_attr_mouse_dpi);                         // DPI of docked mouse
+            CREATE_DEVICE_FILE(&hdev->dev, &dev_attr_poll_rate);                         // Polling rate of docked mouse
             break;
         }
 
@@ -2815,6 +2837,7 @@ static void razer_accessory_disconnect(struct hid_device *hdev)
             device_remove_file(&hdev->dev, &dev_attr_charge_level);                      // Battery level of docked mouse
             device_remove_file(&hdev->dev, &dev_attr_charge_status);                     // Charging status of docked mouse
             device_remove_file(&hdev->dev, &dev_attr_mouse_dpi);                         // DPI of docked mouse
+            device_remove_file(&hdev->dev, &dev_attr_poll_rate);                         // Polling rate of docked mouse
             break;
         }
 
