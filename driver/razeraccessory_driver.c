@@ -1310,6 +1310,52 @@ static ssize_t razer_attr_read_charge_status(struct device *dev, struct device_a
 }
 
 /**
+ * Write device file "mouse_dpi"
+ *
+ * Sets DPI of mouse via dock. Input: 2 bytes little-endian DPI value.
+ */
+static ssize_t razer_attr_write_mouse_dpi(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
+{
+    struct razer_accessory_device *device = dev_get_drvdata(dev);
+    struct razer_report request = {0};
+    struct razer_report response = {0};
+    unsigned short dpi;
+
+    if (count != 2) {
+        printk(KERN_WARNING "razeraccessory: mouse_dpi requires 2 bytes\n");
+        return -EINVAL;
+    }
+
+    dpi = buf[0] | (buf[1] << 8);
+    request = razer_chroma_misc_set_dpi_xy(NOSTORE, dpi, dpi);
+    request.transaction_id.id = 0x1f;
+    razer_send_payload(device, &request, &response);
+    return count;
+}
+
+/**
+ * Read device file "mouse_dpi"
+ *
+ * Returns current DPI (4 bytes: X high, X low, Y high, Y low)
+ */
+static ssize_t razer_attr_read_mouse_dpi(struct device *dev, struct device_attribute *attr, char *buf)
+{
+    struct razer_accessory_device *device = dev_get_drvdata(dev);
+    struct razer_report request = {0};
+    struct razer_report response = {0};
+
+    request = razer_chroma_misc_get_dpi_xy(VARSTORE);
+    request.transaction_id.id = 0x1f;
+    razer_send_payload(device, &request, &response);
+
+    buf[0] = response.arguments[1];
+    buf[1] = response.arguments[2];
+    buf[2] = response.arguments[3];
+    buf[3] = response.arguments[4];
+    return 4;
+}
+
+/**
  * Read device file "device_mode"
  *
  * Returns a string
@@ -2239,6 +2285,7 @@ static DEVICE_ATTR(channel6_led_brightness,                 0660, razer_attr_rea
 static DEVICE_ATTR(is_mug_present,                          0440, razer_attr_read_is_mug_present,                 NULL);
 static DEVICE_ATTR(charge_level,                            0440, razer_attr_read_charge_level,                   NULL);
 static DEVICE_ATTR(charge_status,                           0440, razer_attr_read_charge_status,                  NULL);
+static DEVICE_ATTR(mouse_dpi,                               0660, razer_attr_read_mouse_dpi,                      razer_attr_write_mouse_dpi);
 
 static void razer_accessory_init(struct razer_accessory_device *dev, struct usb_interface *intf, struct hid_device *hdev)
 {
@@ -2529,6 +2576,7 @@ static int razer_accessory_probe(struct hid_device *hdev, const struct hid_devic
         case USB_DEVICE_ID_RAZER_MOUSE_DOCK_PRO:
             CREATE_DEVICE_FILE(&hdev->dev, &dev_attr_charge_level);                      // Battery level of docked mouse
             CREATE_DEVICE_FILE(&hdev->dev, &dev_attr_charge_status);                     // Charging status of docked mouse
+            CREATE_DEVICE_FILE(&hdev->dev, &dev_attr_mouse_dpi);                         // DPI of docked mouse
             break;
         }
 
@@ -2766,6 +2814,7 @@ static void razer_accessory_disconnect(struct hid_device *hdev)
         case USB_DEVICE_ID_RAZER_MOUSE_DOCK_PRO:
             device_remove_file(&hdev->dev, &dev_attr_charge_level);                      // Battery level of docked mouse
             device_remove_file(&hdev->dev, &dev_attr_charge_status);                     // Charging status of docked mouse
+            device_remove_file(&hdev->dev, &dev_attr_mouse_dpi);                         // DPI of docked mouse
             break;
         }
 
