@@ -1310,9 +1310,35 @@ static ssize_t razer_attr_read_charge_status(struct device *dev, struct device_a
 }
 
 /**
+ * Read device file "mouse_dpi"
+ *
+ * Reads the DPI of a mouse docked on the Mouse Dock Pro
+ * Returns DPI_X:DPI_Y format (e.g., "1600:1600")
+ */
+static ssize_t razer_attr_read_mouse_dpi(struct device *dev, struct device_attribute *attr, char *buf)
+{
+    struct razer_accessory_device *device = dev_get_drvdata(dev);
+    struct razer_report request = {0};
+    struct razer_report response = {0};
+    unsigned short dpi_x, dpi_y;
+
+    request = razer_chroma_misc_get_dpi_xy(NOSTORE);
+    request.transaction_id.id = 0x1f;
+
+    razer_send_payload(device, &request, &response);
+
+    dpi_x = (response.arguments[1] << 8) | (response.arguments[2] & 0xFF);
+    dpi_y = (response.arguments[3] << 8) | (response.arguments[4] & 0xFF);
+
+    return sprintf(buf, "%u:%u\n", dpi_x, dpi_y);
+}
+
+/**
  * Write device file "mouse_dpi"
  *
- * Sets DPI of mouse via dock. Input: 2 bytes little-endian DPI value.
+ * Sets the DPI of a mouse docked on the Mouse Dock Pro
+ * Input format: 2 bytes (DPI value 100-30000, little-endian)
+ * Example: echo -n -e '\x40\x06' > mouse_dpi  # Sets 1600 DPI (0x0640)
  */
 static ssize_t razer_attr_write_mouse_dpi(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
 {
@@ -1322,37 +1348,20 @@ static ssize_t razer_attr_write_mouse_dpi(struct device *dev, struct device_attr
     unsigned short dpi;
 
     if (count != 2) {
-        printk(KERN_WARNING "razeraccessory: mouse_dpi requires 2 bytes\n");
+        printk(KERN_WARNING "razeraccessory: mouse_dpi requires 2 bytes (DPI value)\n");
         return -EINVAL;
     }
 
+    // DPI is passed as little-endian (low byte first)
     dpi = buf[0] | (buf[1] << 8);
+
+    // Use razer_chroma_misc_set_dpi_xy with same X and Y
     request = razer_chroma_misc_set_dpi_xy(NOSTORE, dpi, dpi);
-    request.transaction_id.id = 0x1f;
+    request.transaction_id.id = 0x1f;  // Same as battery commands
+
     razer_send_payload(device, &request, &response);
+
     return count;
-}
-
-/**
- * Read device file "mouse_dpi"
- *
- * Returns current DPI (4 bytes: X high, X low, Y high, Y low)
- */
-static ssize_t razer_attr_read_mouse_dpi(struct device *dev, struct device_attribute *attr, char *buf)
-{
-    struct razer_accessory_device *device = dev_get_drvdata(dev);
-    struct razer_report request = {0};
-    struct razer_report response = {0};
-
-    request = razer_chroma_misc_get_dpi_xy(VARSTORE);
-    request.transaction_id.id = 0x1f;
-    razer_send_payload(device, &request, &response);
-
-    buf[0] = response.arguments[1];
-    buf[1] = response.arguments[2];
-    buf[2] = response.arguments[3];
-    buf[3] = response.arguments[4];
-    return 4;
 }
 
 /**
@@ -1375,6 +1384,7 @@ static ssize_t razer_attr_write_poll_rate(struct device *dev, struct device_attr
 
     return count;
 }
+
 /**
  * Read device file "device_mode"
  *

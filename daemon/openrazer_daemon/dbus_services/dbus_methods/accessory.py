@@ -20,11 +20,12 @@ def get_dpi_xy(self):
 
     driver_path = self.get_driver_path('mouse_dpi')
 
-    with open(driver_path, 'rb') as driver_file:
-        data = driver_file.read()
-        # Driver returns 4 bytes: X_hi, X_lo, Y_hi, Y_lo (big-endian)
-        dpi_x = struct.unpack('>H', data[0:2])[0]
-        dpi_y = struct.unpack('>H', data[2:4])[0]
+    with open(driver_path, 'r') as driver_file:
+        result = driver_file.read().strip()
+        # Driver returns "DPI_X:DPI_Y" format (e.g., "1600:1600")
+        parts = result.split(':')
+        dpi_x = int(parts[0])
+        dpi_y = int(parts[1])
         return [dpi_x, dpi_y]
 
 
@@ -36,11 +37,13 @@ def set_dpi_xy(self, dpi_x, dpi_y):
     :param dpi_x: X DPI
     :type dpi_x: int
     :param dpi_y: Y DPI (ignored, uses dpi_x for both)
-    :type dpi_y:int
+    :type dpi_y: int
     """
     self.logger.debug("DBus call set_dpi_xy")
 
     driver_path = self.get_driver_path('mouse_dpi')
+
+    # Driver expects 2 bytes little-endian, sets both X and Y to same value
     dpi_bytes = struct.pack('<H', dpi_x)
 
     with open(driver_path, 'wb') as driver_file:
@@ -51,6 +54,9 @@ def set_dpi_xy(self, dpi_x, dpi_y):
 def is_mug_present(self):
     """
     Get if the mug is present
+
+    :return: True if there's a mug
+    :rtype: bool
     """
     self.logger.debug("DBus call is_mug_present")
 
